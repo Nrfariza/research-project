@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculus in Malaysian Agrotech: FFB Growth Dynamics</title>
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary: #2d6a4f;
+            --secondary: #40916c;
+            --light: #f8f9fa;
+            --dark: #1b4332;
+            --accent: #d8f3dc;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            background-color: var(--light);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+        }
+        h1 {
+            color: var(--dark);
+            border-bottom: 3px solid var(--primary);
+            padding-bottom: 10px;
+            margin-top: 0;
+        }
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        @media (min-width: 768px) {
+            .grid { grid-template-columns: 1fr 1fr; }
+        }
+        .card {
+            background: var(--light);
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 5px solid var(--primary);
+        }
+        .formula-box {
+            background: #222;
+            color: #00ff66;
+            padding: 15px;
+            border-radius: 6px;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            margin: 10px 0;
+            overflow-x: auto;
+        }
+        .chart-container {
+            position: relative;
+            margin: 20px 0;
+            height: 450px;
+            width: 100%;
+        }
+        #result-panel {
+            background: var(--accent);
+            border: 2px dashed var(--secondary);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            display: none;
+            animation: fadeIn 0.5s ease-in-out;
+        }
+        .instruction {
+            background: #e9ecef;
+            padding: 10px;
+            border-radius: 6px;
+            text-align: center;
+            font-weight: bold;
+            color: var(--dark);
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Oil Palm Fresh Fruit Bunch (FFB) Growth Analysis</h1>
+    <p style="font-style: italic; color: #666;">An interactive calculus application for Malaysian Agrotechnology (SFA: Agrotech)</p>
+
+    <div class="grid">
+        <div class="card">
+            <h3>The Bioscience Problem</h3>
+            <p>In Malaysian oil palm plantations (<em>Elaeis guineensis</em>), optimization of the harvest window is critical. Harvesting Fresh Fruit Bunches (FFB) too early yields low oil content, while harvesting too late results in fruit detachment and high Free Fatty Acid (FFA) rancidity.</p>
+            <p>By tracking bunch mass accumulation over a standard 22-week post-anthesis (pollination) period, we apply a **Logistic Growth Model** to find the exact point where development changes speed.</p>
+            <p><strong>Data Reference Structure:</strong> Model parameters adapted from physiological growth curves recorded in the <em>Journal of Oil Palm Research (JOPR)</em> and MPOB (Malaysian Palm Oil Board) baseline agronomy manuals.</p>
+        </div>
+
+        <div class="card">
+            <h3>Mathematical Modeling & Derivatives</h3>
+            <p>The cumulative wet weight of the FFB is modeled using the function <strong>f(x)</strong>, where <strong>x</strong> is time in weeks:</p>
+            <div class="formula-box">
+                f(x) = L / (1 + e^(-k * (x - x0)))
+            </div>
+            <p>To find the <em>instantaneous rate of growth</em> (kg/week) at any exact moment, we calculate the first derivative <strong>f'(x)</strong> using the chain rule:</p>
+            <div class="formula-box">
+                f'(x) = (L * k * e^(-k * (x - x0))) / (1 + e^(-k * (x - x0)))^2
+            </div>
+            <p><small>Where constants are: Max mass <strong>L = 25.0 kg</strong>, growth rate factor <strong>k = 0.45</strong>, and midpoint inflection <strong>x0 = 12.0 weeks</strong>.</small></p>
+        </div>
+    </div>
+
+    <p class="instruction">💡 Click anywhere on the line plot below to evaluate the derivative at that specific week!</p>
+
+    <div class="chart-container">
+        <canvas id="growthChart"></canvas>
+    </div>
+
+    <div id="result-panel">
+        <h3 style="margin-top:0; color:var(--dark);">📊 Derivative Calculus Breakdown</h3>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px;">
+            <div>
+                <p><strong>Selected Timeline:</strong> Week <span id="res-week">0</span> post-anthesis</p>
+                <p><strong>Current Bunch Weight f(x):</strong> <span id="res-weight">0</span> kg</p>
+            </div>
+            <div>
+                <p><strong>Instantaneous Rate f'(x):</strong> <span id="res-rate">0</span> kg/week</p>
+                <p><strong>Crop Status:</strong> <span id="res-status" style="font-weight:bold; color:var(--primary);">N/A</span></p>
+            </div>
+        </div>
+        <hr style="border: 0; border-top: 1px solid var(--secondary); margin: 10px 0;">
+        <p><strong>Layman Explanation:</strong> <span id="res-layman">Click the chart to process.</span></p>
+    </div>
+</div>
+
+<script>
+    // Constants based on standard mature Tenera variety FFB data profiles
+    const L = 25.0;   // Carrying capacity (max weight of bunch in kg)
+    const k = 0.45;   // Growth velocity coefficient
+    const x0 = 12.0;  // Inflection point (week of fastest physiological growth)
+
+    // Generate mathematical curve datasets
+    const labels = [];
+    const weightData = [];
+    const derivativeData = [];
+
+    for (let x = 0; x <= 22; x += 0.5) {
+        labels.push(x);
+        
+        // Logistic growth formula f(x)
+        const fx = L / (1 + Math.exp(-k * (x - x0)));
+        weightData.push(fx.toFixed(2));
+
+        // First derivative formula f'(x)
+        const expTerm = Math.exp(-k * (x - x0));
+        const fPrimeX = (L * k * expTerm) / Math.pow(1 + expTerm, 2);
+        derivativeData.push(fPrimeX.toFixed(2));
+    }
+
+    // Chart.js Configuration
+    const ctx = document.getElementById('growthChart').getContext('2d');
+    const growthChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+            labels: labels,
+            datasets: [
+                {
+                    label: 'FFB Cumulative Weight f(x) [kg]',
+                    data: weightData,
+                    borderColor: '#2d6a4f',
+                    backgroundColor: 'rgba(45, 106, 79, 0.1)',
+                    borderWidth: 3,
+                    fill: true,
+                    tension: 0.2,
+                    yAxisID: 'y'
+                },
+                {
+                    label: "Growth Velocity f'(x) [kg/week]",
+                    data: derivativeData,
+                    borderColor: '#e67e22',
+                    borderDash: [5, 5],
+                    borderWidth: 2,
+                    fill: false,
+                    tension: 0.2,
+                    yAxisID: 'y1'
+                }
+            ]
+        },
+        options: {
+            responsive: 'true',
+            maintainAspectRatio: false,
+            animation: {
+                duration: 2000,
+                easing: 'easeOutQuart'
+            },
+            scales: {
+                x: {
+                    title: { display: true, text: 'Time Elapsed Since Pollination (Weeks)', font: { weight: 'bold' } }
+                },
+                y: {
+                    type: 'linear',
+                    display: true,
+                    position: 'left',
+                    title: { display: true, text: 'Cumulative Mass (kg)', font: { weight: 'bold', color: '#2d6a4f' } },
+                    min: 0,
+                    max: 30
+                },
+                y1: {
+                    type: 'linear',
+                    display: true,
+                    position: 'right',
+                    title: { display: true, text: 'Growth Velocity Rate (kg/week)', font: { weight: 'bold', color: '#e67e22' } },
+                    min: 0,
+                    max: 4,
+                    grid: { drawOnChartArea: false }
+                }
+            },
+            plugins: {
+                tooltip: {
+                    mode: 'index',
+                    intersect: false
+                }
+            },
+            onClick: (e) => {
+                const points = growthChart.getElementsAtEventForMode(e, 'nearest', { intersect: false }, true);
+                if (points.length > 0) {
+                    const index = points[0].index;
+                    const week = labels[index];
+                    calculateAtPoint(week);
+                }
+            }
+        }
+    });
+
+    // Dynamic processing of derivatives upon user interaction
+    function calculateAtPoint(x) {
+        // Run calculations
+        const expTerm = Math.exp(-k * (x - x0));
+        const fx = L / (1 + expTerm);
+        const fPrimeX = (L * k * expTerm) / Math.pow(1 + expTerm, 2);
+
+        // Update UI Text fields
+        document.getElementById('res-week').innerText = x.toFixed(1);
+        document.getElementById('res-weight').innerText = fx.toFixed(2);
+        document.getElementById('res-rate').innerText = fPrimeX.toFixed(3);
+
+        let status = "";
+        let layman = "";
+
+        // Biological logic boundaries translated from derivative properties
+        if (x < 7) {
+            status = "Lag Phase (Cellular Division)";
+            layman = `At week ${x.toFixed(1)}, the fruit bunch is in its early stages. The derivative f'(x) is small (${fPrimeX.toFixed(3)} kg/week), meaning weight accumulation is very slow. The internal kernel structures and shell walls are forming, but oil biosynthesis hasn't kicked into high gear yet.`;
+        } else if (x >= 7 && x <= 16) {
+            status = "Exponential Phase (Rapid Lipogenesis)";
+            
+            let extraNote = "";
+            if (Math.abs(x - x0) < 0.6) {
+                status += " [INFLECTION POINT]";
+                extraNote = " <strong>This is the inflection point of the curve where growth velocity hits its absolute maximum theoretical ceiling!</strong>";
+            }
+            
+            layman = `At week ${x.toFixed(1)}, the derivative is high (${fPrimeX.toFixed(3)} kg/week). The bunch is packing on mass rapidly. This is the period of intense lipid (oil) accumulation inside the mesocarp tissue.${extraNote}`;
+        } else {
+            status = "Plateau Phase (Maturation Threshold)";
+            layman = `At week ${x.toFixed(1)}, the growth velocity slows right down as f'(x) drops to ${fPrimeX.toFixed(3)} kg/week. The bunch has reached its maximum physical weight capacity. Energy usage is shifting from mass accumulation to chemical changes, such as the synthesis of aromatic compounds and surface color shifts indicating optimal harvest maturity.`;
+        }
+
+        document.getElementById('res-status').innerHTML = status;
+        document.getElementById('res-layman').innerHTML = layman;
+
+        // Display results panel with animation bounce reset
+        const panel = document.getElementById('result-panel');
+        panel.style.display = "block";
+    }
+</script>
+
+</body>
+</html>
